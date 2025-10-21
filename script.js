@@ -415,6 +415,3 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-// Message de bienvenue élégant
-console.log('%c✨ Portfolio Graphiste ✨', 'font-size: 20px; color: #d4a574; font-weight: bold;');
-console.log('%cCréé avec passion et élégance', 'font-size: 12px; color: #5a5a5a; font-style: italic;');
