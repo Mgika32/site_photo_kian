@@ -80,7 +80,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Initialiser les galeries infinies (portfolio.html)
 document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('.gallery-wrapper').forEach(wrapper => initGalleryInfinite(wrapper));
+    // S'assurer que toutes les galeries sont initialisées correctement
+    const galleries = ['mariage-gallery', 'sport-gallery', 'portrait-gallery'];
+    galleries.forEach(galleryId => {
+        const wrapper = document.getElementById(galleryId);
+        if (wrapper) {
+            console.log('Initialisation de la galerie:', galleryId); // Debug
+            initGalleryInfinite(wrapper);
+        } else {
+            console.error('Galerie non trouvée:', galleryId); // Debug
+        }
+    });
 });
 
 // Effet parallaxe sophistiqué sur le hero
@@ -230,24 +240,50 @@ setInterval(createFloatingParticle, 2000);
 // Utilise le clonage du premier et dernier élément pour créer une boucle
 const galleries = {}; // stocke l'état de chaque galerie
 
+// Map pour stocker les états des galeries
+const galleryStates = new Map();
+
 function initGalleryInfinite(wrapper) {
     const galleryId = wrapper.id.replace('-gallery', '');
     const track = wrapper.querySelector('.gallery-track');
     if (!track) return;
 
-    let items = Array.from(track.querySelectorAll('.gallery-item'));
+    const items = Array.from(track.querySelectorAll('.gallery-item'));
     if (items.length === 0) return;
 
-    // Récupérer gap dynamique (peut être en px)
-    const computed = window.getComputedStyle(track);
-    const gapValue = computed.gap || computed.columnGap || '32px';
-    const gap = parseFloat(gapValue);
+    // Dupliquer les éléments pour créer l'effet infini
+    const clonedItems = items.map(item => item.cloneNode(true));
+    clonedItems.forEach(item => track.appendChild(item));
 
-    // Cloner premier et dernier élément pour la boucle
-    const firstClone = items[0].cloneNode(true);
-    const lastClone = items[items.length - 1].cloneNode(true);
-    track.appendChild(firstClone);
-    track.insertBefore(lastClone, track.firstChild);
+    // Calculer les dimensions
+    const itemWidth = items[0].offsetWidth;
+    const gap = parseFloat(getComputedStyle(track).gap || '32');
+    const visibleCount = 4; // nombre d'images visibles à la fois
+    
+    // État initial
+    const galleryState = {
+        track,
+        items: Array.from(track.children), // inclut les originaux + clones
+        itemWidth,
+        gap,
+        visibleCount,
+        currentIndex: 0,
+        totalItems: items.length, // nombre d'items originaux
+        animating: false
+    };
+    
+    // Positionner au début
+    updateGalleryPosition(galleryState, true);
+    
+    galleryStates.set(galleryId, galleryState);
+    
+    // Cloner les éléments au début et à la fin
+    for (let i = 0; i < clonesCount; i++) {
+        const frontClone = items[i % items.length].cloneNode(true);
+        const backClone = items[items.length - 1 - (i % items.length)].cloneNode(true);
+        track.appendChild(frontClone);
+        track.insertBefore(backClone, track.firstChild);
+    }
 
     // Ré-obtenir la liste d'items (avec clones)
     const allItems = Array.from(track.querySelectorAll('.gallery-item'));
@@ -257,9 +293,11 @@ function initGalleryInfinite(wrapper) {
         wrapper,
         track,
         allItems,
-        index: 1, // commence sur le premier élément réel (après le clone)
+        index: clonesCount, // commence après les clones du début
         gap,
-        animating: false
+        animating: false,
+        originalCount: items.length,
+        clonesCount
     };
 
     // Fonction pour recalculer tailles et position initiale
@@ -281,46 +319,53 @@ function initGalleryInfinite(wrapper) {
     function slide(direction) {
         if (state.animating) return;
         state.animating = true;
-        state.index += direction;
-        const offset = -state.index * (state.itemWidth + state.gap);
-        track.style.transform = `translateX(${offset}px)`;
+
+        const itemWidth = state.itemWidth + state.gap;
+        const currentOffset = parseFloat(getComputedStyle(track).transform.split(',')[4] || 0);
+        const targetOffset = currentOffset - (direction * itemWidth);
+        track.style.transform = `translateX(${targetOffset}px)`;
 
         const handleTransitionEnd = () => {
             track.removeEventListener('transitionend', handleTransitionEnd);
-            // Si on est sur clone (bord), sauter sans animation
-            if (state.index === 0) {
-                // jump to last real
-                state.index = allItems.length - 2;
+            
+            // Après chaque transition, on vérifie s'il faut réorganiser les éléments
+            const allItems = Array.from(track.children);
+            if (direction > 0) { // Défilement vers la droite
+                // Déplacer le premier élément à la fin
+                const firstItem = allItems[0];
+                track.appendChild(firstItem);
+                // Réinitialiser la position du track sans transition
                 track.style.transition = 'none';
-                const jumpOffset = -state.index * (state.itemWidth + state.gap);
-                track.style.transform = `translateX(${jumpOffset}px)`;
-                // re-enable transition next frame
-                requestAnimationFrame(() => {
-                    track.style.transition = 'transform 0.5s cubic-bezier(0.4, 0, 0.2, 1)';
-                });
-            } else if (state.index === allItems.length - 1) {
-                // jump to first real
-                state.index = 1;
+                track.style.transform = `translateX(${currentOffset}px)`;
+            } else { // Défilement vers la gauche
+                // Déplacer le dernier élément au début
+                const lastItem = allItems[allItems.length - 1];
+                track.insertBefore(lastItem, allItems[0]);
+                // Réinitialiser la position du track sans transition
                 track.style.transition = 'none';
-                const jumpOffset = -state.index * (state.itemWidth + state.gap);
-                track.style.transform = `translateX(${jumpOffset}px)`;
-                requestAnimationFrame(() => {
-                    track.style.transition = 'transform 0.5s cubic-bezier(0.4, 0, 0.2, 1)';
-                });
+                track.style.transform = `translateX(${currentOffset}px)`;
             }
-            state.animating = false;
+            
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    track.style.transition = 'transform 0.5s cubic-bezier(0.4, 0, 0.2, 1)';
+                    state.animating = false;
+                });
+            });
         };
 
         track.addEventListener('transitionend', handleTransitionEnd);
     }
 
-    // Touch swipe handling
+    // Touch swipe handling avec support amélioré
     let touchStartX = 0;
     let touchDeltaX = 0;
+    let touchStartTime = 0;
 
     wrapper.addEventListener('touchstart', (e) => {
         if (state.animating) return;
         touchStartX = e.touches[0].clientX;
+        touchStartTime = Date.now();
         track.style.transition = 'none';
     }, {passive: true});
 
@@ -328,48 +373,132 @@ function initGalleryInfinite(wrapper) {
         if (state.animating) return;
         const x = e.touches[0].clientX;
         touchDeltaX = x - touchStartX;
-        const offset = -state.index * (state.itemWidth + state.gap) + touchDeltaX;
+        
+        // Ajout d'une résistance aux bords
+        const resistance = 0.3;
+        const offset = -state.index * (state.itemWidth + state.gap) + 
+            (Math.abs(touchDeltaX) > state.itemWidth ? 
+                state.itemWidth * resistance * Math.sign(touchDeltaX) : 
+                touchDeltaX);
+            
         track.style.transform = `translateX(${offset}px)`;
     }, {passive: true});
 
     wrapper.addEventListener('touchend', (e) => {
         if (state.animating) return;
         track.style.transition = 'transform 0.5s cubic-bezier(0.4, 0, 0.2, 1)';
-        const threshold = state.itemWidth / 4; // swipe threshold
+        
+        const touchEndTime = Date.now();
+        const touchDuration = touchEndTime - touchStartTime;
+        const touchVelocity = Math.abs(touchDeltaX) / touchDuration;
+        
+        // Seuil de swipe dynamique basé sur la vélocité
+        const threshold = Math.min(
+            state.itemWidth / 3,
+            Math.max(state.itemWidth / 4, touchVelocity * 100)
+        );
+        
         if (Math.abs(touchDeltaX) > threshold) {
-            const dir = touchDeltaX > 0 ? -1 : 1; // swipe right -> previous
+            const dir = touchDeltaX > 0 ? -1 : 1;
             slide(dir);
         } else {
-            // return to current
+            // Retour à la position actuelle
             const offset = -state.index * (state.itemWidth + state.gap);
             track.style.transform = `translateX(${offset}px)`;
         }
         touchDeltaX = 0;
     });
 
-    // Resize observer to recalc dimensions
+    // Resize observer avec debounce
+    let resizeTimeout;
     window.addEventListener('resize', () => {
-        recalc();
+        clearTimeout(resizeTimeout);
+        resizeTimeout = setTimeout(() => {
+            recalc();
+        }, 150);
     });
 
     // Initial calculation
-    // Wait a bit for images / fonts to load sizes
-    setTimeout(() => {
-        recalc();
-    }, 50);
+    const initializeGallery = () => {
+        if (document.readyState === 'complete') {
+            recalc();
+        } else {
+            window.addEventListener('load', recalc);
+        }
+    };
+    initializeGallery();
 
     // Expose control API
     galleries[galleryId] = { slide, state };
 }
 
 // Replace existing scrollGallery with API that uses galleries map
-function scrollGallery(galleryId, direction) {
-    const g = galleries[galleryId];
-    if (!g) {
-        // fallback: try simple translate (previous behavior) - no-op
-        return;
+function updateGalleryPosition(state, instant = false) {
+    const { track, currentIndex, itemWidth, gap } = state;
+    const offset = -(currentIndex * (itemWidth + gap));
+    
+    if (instant) {
+        track.classList.add('no-transition');
+        track.style.transform = `translateX(${offset}px)`;
+        track.offsetHeight; // force reflow
+        track.classList.remove('no-transition');
+    } else {
+        track.style.transform = `translateX(${offset}px)`;
     }
-    g.slide(direction);
+}
+
+function scrollGallery(galleryId, direction) {
+    const state = galleryStates.get(galleryId);
+    if (!state || state.animating) return;
+
+    state.animating = true;
+    
+    // Calculer le nouvel index
+    let newIndex = state.currentIndex + direction;
+    
+    // Gérer le défilement infini
+    if (newIndex >= state.totalItems) {
+        // On atteint la fin, on va utiliser les clones
+        state.track.addEventListener('transitionend', function resetToStart() {
+            state.track.removeEventListener('transitionend', resetToStart);
+            state.track.classList.add('no-transition');
+            state.currentIndex = 0;
+            updateGalleryPosition(state, true);
+            // Force le navigateur à appliquer le changement
+            state.track.offsetHeight;
+            state.track.classList.remove('no-transition');
+            state.animating = false;
+        });
+        
+        // Continuer l'animation vers le clone suivant
+        state.currentIndex = newIndex;
+        updateGalleryPosition(state);
+    } else if (newIndex < 0) {
+        // Même logique pour le défilement vers la gauche
+        newIndex = state.totalItems - 1;
+        state.track.addEventListener('transitionend', function resetToEnd() {
+            state.track.removeEventListener('transitionend', resetToEnd);
+            state.track.classList.add('no-transition');
+            state.currentIndex = newIndex;
+            updateGalleryPosition(state, true);
+            state.track.offsetHeight;
+            state.track.classList.remove('no-transition');
+            state.animating = false;
+        });
+        
+        state.currentIndex = -1;
+        updateGalleryPosition(state);
+    } else {
+        // Défilement normal
+        state.currentIndex = newIndex;
+        updateGalleryPosition(state);
+        
+        const handleNormalTransition = () => {
+            state.track.removeEventListener('transitionend', handleNormalTransition);
+            state.animating = false;
+        };
+        state.track.addEventListener('transitionend', handleNormalTransition);
+    }
 }
 
 // Initialisation des galeries au chargement

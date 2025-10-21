@@ -440,22 +440,64 @@ body {
     flex: 1;
     overflow: hidden;
     border-radius: 12px;
+    position: relative;
 }
 
 .gallery-track {
     display: flex;
     gap: 2rem;
     transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    width: max-content;
+    padding: 0 1rem;
+}
+
+.gallery-track.no-transition {
+    transition: none;
 }
 
 .gallery-item {
-    min-width: 300px;
+    width: calc((100vw - 12rem) / 4);
+    max-width: 350px;
+    flex: 0 0 auto;
     aspect-ratio: 3/4;
     border-radius: 8px;
     background: linear-gradient(135deg, #f5f0eb 0%, #ebe4dd 100%);
     box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
     transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
     cursor: pointer;
+    position: relative;
+}
+
+/* Styles spécifiques pour chaque galerie */
+#mariage-gallery .gallery-item,
+#sport-gallery .gallery-item,
+#portrait-gallery .gallery-item {
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+/* Temporaire : numéros pour debug */
+.gallery-item::after {
+    content: attr(data-index);
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 2rem;
+    color: #666;
+    font-weight: bold;
+}
+
+
+.gallery-item::after {
+    content: attr(data-index);
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 2rem;
+    color: #666;
 }
 
 .gallery-item:hover {
