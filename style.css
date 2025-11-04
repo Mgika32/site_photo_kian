@@ -475,9 +475,7 @@ body {
 
 .gallery-item {
     width: calc((100vw - 12rem) / 4);
-    max-width: 35px;
-    max-height: 55px;
-    max-block-size: 50px;
+    max-width: 350px;
     aspect-ratio: 3/4;
     border-radius: 8px;
     background: linear-gradient(135deg, #f5f0eb 0%, #ebe4dd 100%);
